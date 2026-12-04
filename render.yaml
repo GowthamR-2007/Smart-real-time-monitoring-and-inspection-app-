@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: smart-monitoring-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: flask db upgrade && flask seed && gunicorn --worker-class gthread --threads 100 -w 1 --bind 0.0.0.0:$PORT wsgi:app
+    healthCheckPath: /api/health
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: FLASK_APP
+        value: run.py
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: IOT_INGEST_API_KEY
+        generateValue: true
+      - key: ENABLE_SENSOR_SIMULATOR
+        value: "true"
+      - key: SIMULATOR_INTERVAL_SECONDS
+        value: "5"
+      - key: CORS_ORIGINS
+        value: https://your-vercel-app.vercel.app
+      - key: DATABASE_URL
+        fromDatabase:
+          name: smart-monitoring-postgres
+          property: connectionString
+
+databases:
+  - name: smart-monitoring-postgres
+    plan: free
+    databaseName: smart_monitoring_db
+    user: smart_monitoring_user
