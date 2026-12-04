@@ -175,28 +175,28 @@ npm run build
 
 ---
 
-## Production Deployment (Vercel + Render + PostgreSQL)
+## Production Deployment (Vercel Full-Stack + Cloud PostgreSQL)
 
-### Architecture Note on Vercel Serverless Functions
-The backend uses **Flask-SocketIO** (persistent WebSockets), a **background sensor simulation thread**, **SQLAlchemy connection pooling**, and **local file uploads**. Because Vercel Serverless Functions are stateless and ephemeral, the backend cannot run as Vercel serverless functions and is preserved intact in `backend/`. Deploy the stack as:
-1. **Database**: Managed PostgreSQL on **Neon**, **Supabase**, or **Render PostgreSQL** (`render.yaml` included).
-2. **Backend**: Persistent Python web service on **Render** (one-click via `render.yaml`) or **Railway** using:
-   - Root Directory: `backend`
-   - Build Command: `pip install -r requirements.txt`
-   - Start Command: `flask db upgrade && flask seed && gunicorn --worker-class gthread --threads 100 -w 1 --bind 0.0.0.0:$PORT wsgi:app`
-3. **Frontend (Vercel)**:
-   - Import the GitHub repository into Vercel.
-   - Root Directory: `frontend` (or leave as `.` — both `frontend/vercel.json` and root `vercel.json` handle SPA route rewrites so refreshing `/dashboard`, `/inspections/1`, etc. never 404s).
-   - Build Command: `npm run build` (Output Directory: `dist`).
-   - Set Vercel Environment Variables:
-     - `VITE_API_BASE_URL=https://<your-backend-domain>/api`
-     - `VITE_SOCKET_URL=https://<your-backend-domain>`
-   - Update `CORS_ORIGINS` on the backend to include `https://<your-vercel-app>.vercel.app`, then redeploy.
+Both the React/Vite frontend and the Flask REST API backend are configured for **Vercel** via `vercel.json` and `api/index.py`:
+- **Frontend SPA**: Built from `frontend/` into `frontend/dist` with SPA route rewrites (`/(.*) -> /index.html`).
+- **Backend API (`/api/*`)**: Served via Python Serverless Function (`api/index.py` + root `requirements.txt`).
+- **Serverless Adaptations**:
+  - **File Uploads**: Automatically switches to PostgreSQL `stored_files` (`FILE_STORAGE_MODE=database`) on Vercel since serverless disks are ephemeral.
+  - **Live Telemetry**: Automatically switches to 5-second HTTP Auto-Sync polling (`SocketContext.jsx`) and inline simulation advancement (`GET /api/monitoring/live`) since Vercel Serverless Functions do not support persistent WebSockets.
+  - **Cold-Start Init**: `api/index.py` ensures tables exist and seeds demo accounts automatically on an empty cloud PostgreSQL database.
 
-### Docker Compose Alternative
-```bash
-docker compose up --build -d
-```
+### Vercel Environment Variables
+Configure these in **Vercel Project Settings -> Environment Variables**:
+- `DATABASE_URL`: Cloud PostgreSQL connection string (e.g., Neon, Supabase, or Vercel Postgres)
+- `SECRET_KEY`: Random 64-char hex string
+- `JWT_SECRET_KEY`: Random 64-char hex string
+- `IOT_INGEST_API_KEY`: Random API key for IoT ingestion
+- `CORS_ORIGINS`: `https://<your-vercel-domain>.vercel.app`
+- `ENABLE_SENSOR_SIMULATOR`: `true`
+- `SIMULATOR_INTERVAL_SECONDS`: `5`
+- `FILE_STORAGE_MODE`: `database`
+
+*(For persistent Socket.IO WebSockets instead of HTTP polling, `render.yaml`, `backend/Procfile`, and `docker-compose.yml` are also included.)*
 
 ---
 

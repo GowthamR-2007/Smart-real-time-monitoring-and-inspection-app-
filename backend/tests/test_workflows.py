@@ -109,6 +109,24 @@ def test_inspection_lifecycle_fail_requires_remark_and_evidence_upload(
     assert auth_img.status_code == 200
     assert auth_img.data == VALID_PNG_BYTES
 
+    # Verify database-backed file storage mode (used on Vercel serverless)
+    prev_mode = client.application.config.get("FILE_STORAGE_MODE")
+    client.application.config["FILE_STORAGE_MODE"] = "database"
+    try:
+        db_upload = client.post(
+            f"/api/inspections/{insp_id}/results/{results[1]['id']}/upload",
+            headers=inspector_headers,
+            data={"file": (io.BytesIO(VALID_PNG_BYTES), "db_evidence.png")},
+            content_type="multipart/form-data",
+        )
+        assert db_upload.status_code == 200
+        db_path = db_upload.get_json()["evidence_path"]
+        db_img = client.get(f"/api/uploads/{db_path}?token={token}")
+        assert db_img.status_code == 200
+        assert db_img.data == VALID_PNG_BYTES
+    finally:
+        client.application.config["FILE_STORAGE_MODE"] = prev_mode
+
     # Invalid non-image upload must be rejected
     bad_upload = client.post(
         f"/api/inspections/{insp_id}/results/{results[0]['id']}/upload",

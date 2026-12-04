@@ -44,8 +44,15 @@ class BaseConfig:
         "pool_recycle": 300,
     }
 
-    UPLOAD_FOLDER = str(
-        (BASE_DIR / os.getenv("UPLOAD_FOLDER", "uploads")).resolve()
+    IS_VERCEL = _parse_bool(os.getenv("VERCEL"), default=False)
+    FILE_STORAGE_MODE = os.getenv(
+        "FILE_STORAGE_MODE", "database" if IS_VERCEL else "local"
+    ).strip().lower()
+
+    UPLOAD_FOLDER = (
+        "/tmp/uploads"
+        if IS_VERCEL
+        else str((BASE_DIR / os.getenv("UPLOAD_FOLDER", "uploads")).resolve())
     )
     MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_LENGTH_MB", "10")) * 1024 * 1024
     ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}

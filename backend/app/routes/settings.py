@@ -1,10 +1,10 @@
 """System settings and secure uploaded file serving routes."""
 
 from pathlib import Path
-from flask import Blueprint, current_app, jsonify, request, send_from_directory
+from flask import Blueprint, Response, current_app, jsonify, request, send_from_directory
 from app.auth.decorators import role_required
 from app.extensions import db
-from app.models import SystemSetting
+from app.models import StoredFile, SystemSetting
 
 settings_bp = Blueprint("settings", __name__, url_prefix="/api")
 
@@ -47,9 +47,17 @@ def update_settings():
 @settings_bp.get("/uploads/<path:filename>")
 @role_required("ADMIN", "INSPECTOR", "VIEWER")
 def serve_upload(filename: str):
-    """Serve uploaded inspection/issue images safely inside UPLOAD_FOLDER."""
+    """Serve uploaded inspection/issue images safely from DB or UPLOAD_FOLDER."""
+    clean_rel = filename.replace("\\", "/").lstrip("/")
+    if ".." in clean_rel.split("/"):
+        return jsonify({"error": "Invalid file path"}), 400
+
+    stored = StoredFile.query.filter_by(relative_path=clean_rel).first()
+    if stored:
+        return Response(stored.data, mimetype=stored.content_type)
+
     upload_root = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
-    requested = (upload_root / filename).resolve()
+    requested = (upload_root / clean_rel).resolve()
     if not str(requested).startswith(str(upload_root)) or not requested.is_file():
         return jsonify({"error": "File not found"}), 404
     rel = requested.relative_to(upload_root)

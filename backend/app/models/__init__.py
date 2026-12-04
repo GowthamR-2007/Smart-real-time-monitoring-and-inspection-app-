@@ -10,6 +10,7 @@ from app.models.inspection import (
 from app.models.issue import Issue, IssueHistory
 from app.models.location import Asset, Location
 from app.models.monitoring import MonitoringReading, MonitoringThreshold
+from app.models.storage import StoredFile
 from app.models.user import Role, TokenBlocklist, User
 
 __all__ = [
@@ -29,4 +30,5 @@ __all__ = [
     "Alert",
     "Notification",
     "SystemSetting",
+    "StoredFile",
 ]

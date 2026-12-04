@@ -22,7 +22,7 @@ import { StatusBadge } from '../components/common/UI'
 
 export default function AppLayout() {
   const { user, isAdmin, logout } = useAuth()
-  const { connected, unreadCount, toastAlert, dismissToast } = useSocket()
+  const { connected, transportMode, unreadCount, toastAlert, dismissToast } = useSocket()
   const [mobileOpen, setMobileOpen] = useState(false)
   const navigate = useNavigate()
 
@@ -150,7 +150,11 @@ export default function AppLayout() {
                 }`}
               />
               <span className="text-xs font-medium text-slate-600">
-                {connected ? 'Live Socket.IO Connected' : 'Connecting Stream...'}
+                {connected
+                  ? transportMode === 'polling'
+                    ? 'Live Auto-Sync Active'
+                    : 'Live Socket.IO Connected'
+                  : 'Connecting Stream...'}
               </span>
             </div>
           </div>

@@ -1,5 +1,6 @@
 """Real-time monitoring, ingestion, simulation, and threshold API routes."""
 
+from datetime import datetime, timedelta, timezone
 from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import verify_jwt_in_request
 from app.auth.decorators import get_current_user, role_required
@@ -20,6 +21,37 @@ def get_live_monitoring():
     """Return latest reading per active asset plus simulator/MQTT status."""
     location_id = request.args.get("location_id", type=int)
     status_filter = request.args.get("status")
+
+    sim_setting = SystemSetting.query.filter_by(key="simulator_enabled").first()
+    sim_enabled = (
+        sim_setting.value.lower() == "true"
+        if sim_setting
+        else current_app.config.get("ENABLE_SENSOR_SIMULATOR", True)
+    )
+
+    # In serverless mode (e.g., Vercel), advance simulation inline on poll intervals
+    if current_app.config.get("IS_VERCEL") and sim_enabled:
+        interval_setting = SystemSetting.query.filter_by(
+            key="simulator_interval_seconds"
+        ).first()
+        try:
+            interval_sec = max(
+                2,
+                int(
+                    interval_setting.value
+                    if interval_setting
+                    else current_app.config.get("SIMULATOR_INTERVAL_SECONDS", 5)
+                ),
+            )
+        except (TypeError, ValueError):
+            interval_sec = 5
+
+        newest = MonitoringReading.query.order_by(
+            MonitoringReading.recorded_at.desc()
+        ).first()
+        now = datetime.now(timezone.utc)
+        if not newest or (now - newest.recorded_at.replace(tzinfo=timezone.utc) if newest.recorded_at.tzinfo is None else now - newest.recorded_at) >= timedelta(seconds=interval_sec):
+            sensor_simulator.generate_single_cycle(force_spike=False)
 
     asset_query = Asset.query.filter_by(is_active=True)
     if location_id:
@@ -57,12 +89,6 @@ def get_live_monitoring():
         item["has_pressure_sensor"] = asset.has_pressure_sensor
         points.append(item)
 
-    sim_setting = SystemSetting.query.filter_by(key="simulator_enabled").first()
-    sim_enabled = (
-        sim_setting.value.lower() == "true"
-        if sim_setting
-        else current_app.config.get("ENABLE_SENSOR_SIMULATOR", True)
-    )
     mqtt_info = MQTTAdapter(current_app).describe_status()
 
     return (
